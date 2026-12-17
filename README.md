@@ -6,16 +6,32 @@ Designed for interactive Codex CLI sessions on macOS. The integration test uses 
 
 ## Install
 
-You need Python 3.11 or later, uv, and a working Codex CLI installation with `--remote` support. From the repository root, run the following commands.
+You need Python 3.11 or later with `venv` and `pip`, plus a working Codex CLI installation with `--remote` support. Run these commands from the repository root in Bash or Zsh.
 
 ```sh
-uv tool install --editable .
-codex-checkpoint
+python3 -m venv "$HOME/.local/share/codex-checkpoint/venv"
+"$HOME/.local/share/codex-checkpoint/venv/bin/python" -m pip install .
 ```
 
-The editable installation uses this checkout. Keep the directory in place. To install a standalone copy instead, use `uv tool install .`.
+This installs a standalone copy in a dedicated environment. You can launch it from any directory without activating the environment or editing a shell startup file.
 
-Start a new task or reopen an existing chat with the usual Codex arguments.
+```sh
+"$HOME/.local/share/codex-checkpoint/venv/bin/codex-checkpoint"
+```
+
+To update, pull the latest source and repeat the install command with `--force-reinstall` before the final `.`.
+
+### Make the commands available in every project
+
+If `~/.local/bin` is on your `PATH`, create these shortcuts once. They leave the original `codex` executable in place. If a shortcut already exists, inspect it before replacing it.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -s "$HOME/.local/share/codex-checkpoint/venv/bin/codex-checkpoint" "$HOME/.local/bin/codex-checkpoint"
+ln -s "$HOME/.local/share/codex-checkpoint/venv/bin/codex-checkpoint-hooks" "$HOME/.local/bin/codex-checkpoint-hooks"
+```
+
+If you prefer to skip the shortcuts, put the environment's commands on the current shell's `PATH` with `export PATH="$HOME/.local/share/codex-checkpoint/venv/bin:$PATH"`. The examples below use the short command names.
 
 ```sh
 codex-checkpoint "Investigate the failing tests and fix the regression"
@@ -23,19 +39,19 @@ codex-checkpoint resume
 codex-checkpoint resume --last
 ```
 
-### Use the wrapper by default in zsh
+### Keep typing codex (optional)
 
-Add this function to `~/.zshrc` after your PATH setup.
+The same alias works in Bash and Zsh. Run it in the current shell to try it.
 
 ```sh
-codex() {
-    codex-checkpoint "$@"
-}
+alias codex='codex-checkpoint'
 ```
 
-Open a new terminal or run `source ~/.zshrc`. New interactive `codex` sessions launched from that shell now use the wrapper in any project. For an already running session, exit and reopen it with `codex resume`. The wrapper cannot attach to a running CLI or Codex Desktop.
+To keep the alias across terminals, add it to the startup file your interactive shell reads. Bash typically uses `~/.bashrc`. For a Bash login shell, use `~/.bash_profile` if it does not already load `~/.bashrc`. Zsh typically uses `~/.zshrc`. If you used the temporary PATH setting above, include it before the alias.
 
-Run `command codex` to bypass the function for one invocation. Noninteractive commands such as `codex exec` pass through to the original CLI. To select a particular Codex executable, set `CODEX_CHECKPOINT_CODEX` to its absolute path.
+Use `command codex` to bypass the alias or `unalias codex` to remove it from the current shell. The wrapper finds the original executable on `PATH`. Set `CODEX_CHECKPOINT_CODEX` to its absolute path to select a specific installation.
+
+The alias applies to new interactive sessions. Exit a running session and reopen it with `codex resume`. The wrapper cannot attach to a running CLI or Codex Desktop. Noninteractive commands such as `codex exec` pass through to the original CLI.
 
 ### Enable recovery for manual and automatic compaction
 
@@ -102,26 +118,37 @@ By default, the archive retains ten checkpoints. Accumulated decisions and progr
 From the repository root, create a development environment and run the unit tests.
 
 ```sh
-uv venv .venv
-uv pip install -e .
-source .venv/bin/activate
-python -m unittest discover -s tests
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m unittest discover -s tests
 ```
 
 The optional integration test starts the real Codex terminal UI in a pseudoterminal with a temporary profile and a local model fixture. It checks that the saved next step reaches the resumed session exactly once.
 
 ```sh
-uv pip install pexpect
-python tests/smoke_cli.py
+.venv/bin/python -m pip install pexpect
+.venv/bin/python tests/smoke_cli.py
 ```
 
 ## Uninstall
 
-Remove the shell function from `~/.zshrc` and run `unfunction codex` if it is active. Remove the hooks before uninstalling the tool.
+Remove the optional alias and PATH entry from your shell startup file if you added them. Uninstall the hooks before removing their Python environment.
 
 ```sh
-codex-checkpoint-hooks uninstall
-uv tool uninstall codex-checkpoint
+"$HOME/.local/share/codex-checkpoint/venv/bin/codex-checkpoint-hooks" uninstall
+```
+
+If you created the shortcuts above, remove only links that still point to this environment. Then delete the dedicated environment.
+
+```sh
+venv_dir="$HOME/.local/share/codex-checkpoint/venv"
+for name in codex-checkpoint codex-checkpoint-hooks; do
+    link="$HOME/.local/bin/$name"
+    if [ "$(readlink "$link")" = "$venv_dir/bin/$name" ]; then
+        rm "$link"
+    fi
+done
+rm -rf "$venv_dir"
 ```
 
 Saved checkpoints remain in the data directory.
