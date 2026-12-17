@@ -1,0 +1,9 @@
+.venv/
+.gpt-harness/scratch/
+__pycache__/
+*.egg-info/
+build/
+dist/
+
+# Local Codex permissions
+/.codex/config.toml
