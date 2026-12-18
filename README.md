@@ -39,6 +39,8 @@ codex-checkpoint resume
 codex-checkpoint resume --last
 ```
 
+`resume --last` selects the most recently updated session in the current directory. Use `-C DIR` to select another directory or `resume --last --all` to search across directories.
+
 ### Keep typing codex (optional)
 
 The same alias works in Bash and Zsh. Run it in the current shell to try it.

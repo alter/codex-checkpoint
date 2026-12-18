@@ -47,6 +47,54 @@ def settings(root):
     return defaults
 
 
+def cli_tokens(args):
+    """Skip option values so they cannot be mistaken for commands or flags."""
+    takes_value = {
+        "-c",
+        "--config",
+        "--enable",
+        "--disable",
+        "--env",
+        "-i",
+        "--image",
+        "-m",
+        "--model",
+        "--local-provider",
+        "-p",
+        "--profile",
+        "-s",
+        "--sandbox",
+        "-C",
+        "--cd",
+        "--add-dir",
+        "-a",
+        "--ask-for-approval",
+    }
+    it = iter(args)
+    for arg in it:
+        if arg == "--":
+            break
+        yield arg
+        if arg in takes_value:
+            next(it, None)
+
+
+def tui_args(args):
+    # Remote Codex has no default cwd filter for resume --last.
+    command = None
+    last = False
+    for arg in cli_tokens(args):
+        if arg in ("--all", "--cd") or arg.startswith(("-C", "--cd=")):
+            return args
+        if not arg.startswith("-") and command is None:
+            command = arg
+        if arg == "--last":
+            last = True
+    if command == "resume" and last:
+        return ["-C", os.getcwd(), *args]
+    return args
+
+
 def passthrough(args):
     """Leave noninteractive commands and user-supplied remote endpoints to Codex."""
     commands = {
@@ -75,34 +123,8 @@ def passthrough(args):
         "features",
         "help",
     }
-    takes_value = {
-        "-c",
-        "--config",
-        "--enable",
-        "--disable",
-        "--env",
-        "-i",
-        "--image",
-        "-m",
-        "--model",
-        "--local-provider",
-        "-p",
-        "--profile",
-        "-s",
-        "--sandbox",
-        "-C",
-        "--cd",
-        "--add-dir",
-        "-a",
-        "--ask-for-approval",
-    }
-    it = iter(args)
-    for arg in it:
-        if arg == "--":
-            return False
-        if arg in takes_value:
-            next(it, None)
-        elif arg in ("-V", "--version", "-h", "--help", "--remote") or arg.startswith(
+    for arg in cli_tokens(args):
+        if arg in ("-V", "--version", "-h", "--help", "--remote") or arg.startswith(
             "--remote="
         ):
             return True
@@ -191,7 +213,14 @@ async def launch(cli, args, root, config, endpoint):
         compression=None,
     ) as server:
         remote = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
-        command = [cli, "--remote", remote, "--remote-auth-token-env", AUTH_ENV, *args]
+        command = [
+            cli,
+            "--remote",
+            remote,
+            "--remote-auth-token-env",
+            AUTH_ENV,
+            *tui_args(args),
+        ]
         child = await asyncio.create_subprocess_exec(
             *command, env={**os.environ, AUTH_ENV: token}
         )

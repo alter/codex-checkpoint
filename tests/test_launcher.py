@@ -35,3 +35,17 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(len(json.loads(path.read_text())["hooks"]["Stop"]), 2)
             configure(path, False)
             self.assertEqual(json.loads(path.read_text())["hooks"]["Stop"], original)
+
+    def test_resume_last_directory(self):
+        for args in (["resume", "--last"], ["-m", "test", "resume", "--last"]):
+            self.assertEqual(launcher.tui_args(args), ["-C", str(Path.cwd()), *args])
+        for args in (
+            ["resume", "--last", "--all"],
+            ["-C", "other", "resume", "--last"],
+            ["resume", "--last", "--cd=other"],
+            ["resume", "--last", "-Cother"],
+            ["resume", "session-id"],
+            ["resume", "--", "--last"],
+            ["-m", "resume", "fork", "--last"],
+        ):
+            self.assertEqual(launcher.tui_args(args), args)
